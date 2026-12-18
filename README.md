@@ -1,0 +1,136 @@
+# pgsql-1c-init: настройка PostgreSQL под 1С (ALT Linux p11, AfLinux)
+
+Скрипт `/usr/sbin/pgsql-1c-init` для сервера PostgreSQL из сборки 1С
+(`postgresql17-1C-server` или `postgresql18-1C-server` из p11):
+
+1. если кластера нет (`/var/lib/pgsql/data` пуст), создаёт его с локалью
+   `ru_RU.UTF-8`, паролем `postgres`, входом по сокету `peer` и по сети
+   `scram-sha-256`, включает и запускает службу `postgresql`;
+2. спрашивает память и ядра для PostgreSQL и тип дисков (по умолчанию вся
+   память, все ядра, SSD) и считает рекомендации;
+3. по каждому параметру показывает текущее значение, пояснение и
+   рекомендацию, ставит через `ALTER SYSTEM` (`postgresql.auto.conf`);
+4. ставит `vm.swappiness` (`/etc/sysctl.d/90-pgsql-1c.conf`);
+5. перезапускает PostgreSQL и показывает итог.
+
+Повторный запуск безопасен: кластер не пересоздаётся.
+
+## Использование (от root)
+
+```bash
+apt-get update && apt-get install postgresql18-1C-server postgresql18-1C-contrib pgsql-1c-init
+pgsql-1c-init                          # по вопросам
+pgsql-1c-init -y -p /root/pgpass       # без вопросов, пароль postgres из файла
+pgsql-1c-init -y -m 16384 -c 8 -d raid # 16 ГБ, 8 ядер, RAID
+```
+
+Ключи: `-y` без вопросов; `-m` память в МБ; `-c` ядра; `-d ssd|raid|hdd`;
+`-p` файл с паролем `postgres` (для нового кластера с `-y` обязателен).
+
+Как считаются значения:
+
+| Параметр | Значение |
+|---|---|
+| shared_buffers | память/4 |
+| effective_cache_size | память − shared_buffers |
+| work_mem | память/32, от 32 до 512 МБ |
+| maintenance_work_mem | work_mem×4, от 256 МБ до 4 ГБ |
+| autovacuum_max_workers | ядра/4, от 4 до 16 |
+| random_page_cost | SSD 1.1, RAID 1.5, HDD 4 |
+| effective_io_concurrency | SSD 200, RAID 4, HDD 2 |
+
+Остальное (synchronous_commit off, max_locks_per_transaction 256,
+standard_conforming_strings off, plantuner и online_analyze для
+временных таблиц и т.д.) по рекомендациям 1С
+(https://its.1c.ru/db/metod8dev/content/5866/hdoc), список с пояснениями
+в самом скрипте.
+
+## Что внутри
+
+| Путь | Что это |
+|---|---|
+| `pgsql-1c-init.sh` | скрипт (ставится как `/usr/sbin/pgsql-1c-init`) |
+| `pgsql-1c-init.spec` | spec пакета; `tested_pg`: версии PostgreSQL-1C, на которых проверен скрипт |
+| `.gear/rules` | gear копирует скрипт в src.rpm |
+| `update-sources.sh` | проверка новых версий PostgreSQL-1C в p11 (`-a`: отметить проверенной, `-c`: и собрать) |
+
+## Сборка и выкладка
+
+```bash
+~/claude-desktop/git/RPM/build-gear.sh pgsql-1c-init
+```
+
+Собирает закоммиченное состояние в hasher `~/hasher_p11`, кладёт rpm в
+`~/claude-desktop/repo/x86_64/RPMS.aflinux`, src.rpm в
+`~/claude-desktop/repo/srpm`, пересобирает индексы, пушит на GitHub.
+Вручную:
+
+```bash
+cd ~/claude-desktop/git/RPM/pgsql-1c-init
+gear --hasher -- hsh --apt-config=$HOME/apt/apt.conf.p11.x86_64 --no-sisyphus-check ~/hasher_p11
+cp ~/hasher_p11/repo/noarch/RPMS.hasher/pgsql-1c-init-*.rpm ~/claude-desktop/repo/x86_64/RPMS.aflinux/ 2>/dev/null ||
+	cp ~/hasher_p11/repo/x86_64/RPMS.hasher/pgsql-1c-init-*.rpm ~/claude-desktop/repo/x86_64/RPMS.aflinux/
+cp ~/hasher_p11/repo/SRPMS.hasher/pgsql-1c-init-*.src.rpm ~/claude-desktop/repo/srpm/
+genbasedir --bloat --topdir=$HOME/claude-desktop/repo x86_64 aflinux
+```
+
+## Обновление пакета
+
+Исходник свой, скачивать нечего. Меняется окружение: новые версии
+PostgreSQL-1C в p11.
+
+### A. Проверка новых версий PostgreSQL-1C (скриптом)
+
+```bash
+cd ~/claude-desktop/git/RPM/pgsql-1c-init
+./update-sources.sh        # есть ли в p11 postgresqlNN-1C-server новее проверенных
+./update-sources.sh -a     # после проверки: дописать версию в tested_pg, Release+1, changelog
+./update-sources.sh -a -c  # то же + коммит, тег, сборка и выкладка
+```
+
+### B. Новая версия PostgreSQL (что проверить руками)
+
+1. Release notes новой версии: удалённые и переименованные параметры
+   (так в 15 исчез `stats_temp_directory`). Убрать или переименовать их в
+   `set_param` в скрипте.
+2. Есть ли `plantuner.so` и `online_analyze.so` в новом
+   `postgresqlNN-1C-server` (`rpm -qlp ... | grep plantuner`).
+3. Прогон в hasher (см. «Проверка» ниже) на новой версии.
+4. `./update-sources.sh -a -c`.
+
+### C. Правка скрипта
+
+1. Поправить `pgsql-1c-init.sh`, `Release` +1,
+   `add_changelog -e "- что сделано" pgsql-1c-init.spec`.
+2. `git add -A && gear-commit && gear-create-tag`
+3. `~/claude-desktop/git/RPM/build-gear.sh pgsql-1c-init`
+
+Ошибочный тег: `git tag -d <тег>`, поправить, `gear-create-tag -f`.
+
+## Проверка в hasher (без своей машины с PostgreSQL)
+
+systemd в hasher нет, поэтому `systemctl` подменяется на `pg_ctl`:
+
+```bash
+hsh --initroot-only --apt-config=$HOME/apt/apt.conf.p11.x86_64 --no-sisyphus-check ~/hasher_p11
+hsh-install ~/hasher_p11 postgresql18-1C-server glibc-locales util-linux procps \
+	~/claude-desktop/repo/x86_64/RPMS.aflinux/pgsql-1c-init-*.rpm
+cat > ~/hasher_p11/chroot/.in/t.sh <<'T'
+printf '#!/bin/sh\ncase "$1" in enable) shift ;; esac\ncase "$1" in --now) shift ;; esac\nrunuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log ${1%%%%.*} >/dev/null 2>&1 || runuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log start\n' > /usr/local/bin/systemctl
+chmod +x /usr/local/bin/systemctl; export PATH=/usr/local/bin:$PATH
+echo secret > /tmp/pw; pgsql-1c-init -y -p /tmp/pw -m 8192 -c 4
+T
+hsh-run --rooter --mountpoints=/proc ~/hasher_p11 -- sh /.in/t.sh
+```
+
+## Что встроено и почему
+
+Ничего: только скрипт, всё остальное системное (PostgreSQL-1C,
+util-linux, procps).
+
+## Зеркало на GitHub
+
+Репозиторий https://github.com/antioff/pgsql-1c-init (публичный: свой скрипт
+под GPL), remote `github`. Пуш идёт сам в конце каждой
+`build-gear.sh pgsql-1c-init`; после коммита без сборки:
+`~/claude-desktop/git/RPM/push-github.sh pgsql-1c-init`.
