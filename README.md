@@ -109,16 +109,21 @@ cd ~/claude-desktop/git/RPM/pgsql-1c-init
 
 ## Проверка в hasher (без своей машины с PostgreSQL)
 
-systemd в hasher нет, поэтому `systemctl` подменяется на `pg_ctl`:
+systemd в hasher нет, поэтому `systemctl` подменяется на `pg_ctl`. Вход
+peer в hasher не работает (пользователи подменены), поэтому подменённый
+`systemctl` перед запуском ставит в `pg_hba.conf` trust. Ошибка `sysctl` про
+`vm.swappiness` в hasher ожидаема. Проверено на 0.2-alt3 с
+postgresql18-1C-server 18.7:
 
 ```bash
 hsh --initroot-only --apt-config=$HOME/apt/apt.conf.p11.x86_64 --no-sisyphus-check ~/hasher_p11
 hsh-install ~/hasher_p11 postgresql18-1C-server glibc-locales util-linux procps \
 	~/claude-desktop/repo/x86_64/RPMS.aflinux/pgsql-1c-init-*.rpm
 cat > ~/hasher_p11/chroot/.in/t.sh <<'T'
-printf '#!/bin/sh\ncase "$1" in enable) shift ;; esac\ncase "$1" in --now) shift ;; esac\nrunuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log ${1%%%%.*} >/dev/null 2>&1 || runuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log start\n' > /usr/local/bin/systemctl
+printf '#!/bin/sh\ncase "$1" in enable) shift ;; esac\ncase "$1" in --now) shift ;; esac\nsed -i "s/ peer$/ trust/" /var/lib/pgsql/data/pg_hba.conf\nrunuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log ${1%%%%.*} >/dev/null 2>&1 || runuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log start\n' > /usr/local/bin/systemctl
 chmod +x /usr/local/bin/systemctl; export PATH=/usr/local/bin:$PATH
 echo secret > /tmp/pw; pgsql-1c-init -y -p /tmp/pw -m 8192 -c 4
+runuser -u postgres -- psql -Atc 'show shared_preload_libraries' -c 'show shared_buffers'
 T
 hsh-run --rooter --mountpoints=/proc ~/hasher_p11 -- sh /.in/t.sh
 ```

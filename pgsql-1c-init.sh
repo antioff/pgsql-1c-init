@@ -149,7 +149,7 @@ set_param shared_preload_libraries "plantuner,online_analyze" "Расширен�
 # параметры расширений видны только после их загрузки: перезапуск
 systemctl restart postgresql.service
 set_param plantuner.fix_empty_table on "plantuner: считать только что созданные пустые таблицы пустыми."
-set_param online_analyze.enable off "online_analyze: выключен для всех таблиц, кроме временных (рекомендация 1С)."
+set_param online_analyze.enable on "online_analyze: включён (рекомендация 1С), работает только для временных таблиц, см. table_type."
 set_param online_analyze.table_type temporary "online_analyze: только временные таблицы."
 set_param online_analyze.verbose off "online_analyze: без сообщений в журнал."
 
@@ -157,7 +157,9 @@ set_param online_analyze.verbose off "online_analyze: без сообщений 
 cur="$(sysctl -n vm.swappiness)"
 ask "vm.swappiness (сейчас $cur)" 1
 if [ "$REPLY" -ge 0 ] 2>/dev/null && [ "$REPLY" -le 100 ]; then
-	sysctl -q vm.swappiness="$REPLY"
+	# в контейнере (LXC) ядро общее и sysctl запрещён: только предупредить
+	sysctl -q vm.swappiness="$REPLY" ||
+		echo "   ! vm.swappiness не изменить (контейнер?): задайте на хосте" >&2
 	echo "vm.swappiness = $REPLY" > /etc/sysctl.d/90-pgsql-1c.conf
 fi
 
