@@ -38,7 +38,7 @@
 
 Name: pgsql-1c-init
 Version: 0.2
-Release: alt1
+Release: alt2
 Summary: Initial setup of PostgreSQL (1C build) for 1C:Enterprise
 License: GPL-2.0-or-later
 Group: Databases
@@ -66,6 +66,9 @@ install -pDm0755 %SOURCE0 %buildroot%_sbindir/%name
 %_sbindir/%name
 
 %changelog
+* Fri Dec 18 2026 antioff <nobody@altlinux.org> 0.2-alt2
+- Fixed shared_preload_libraries (list was written as one name, server did not start).
+
 * Fri Dec 18 2026 antioff <nobody@altlinux.org> 0.2-alt1
 - PostgreSQL 17-1C and 18-1C support, script rewritten (no sudoers hack,
   numeric comparisons, no stats_temp_directory, online_analyze, -y mode).

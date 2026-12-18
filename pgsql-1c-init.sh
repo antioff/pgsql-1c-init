@@ -106,7 +106,13 @@ set_param() # $1 имя, $2 рекомендуемое значение (с ед
 	fi
 	ask "   $1" "$2"
 	[ "$REPLY" = "$cur" ] && return 0
-	psql_q -c "ALTER SYSTEM SET $1 TO '$REPLY'" ||
+	# списочные параметры: каждый элемент отдельной строкой ('a', 'b'),
+	# иначе ALTER SYSTEM запишет одно имя "a,b" и сервер не запустится
+	local val="'$REPLY'"
+	case "$1" in
+		*_libraries|search_path) val="'$(echo "$REPLY" | sed "s/ *, */', '/g")'" ;;
+	esac
+	psql_q -c "ALTER SYSTEM SET $1 TO $val" ||
 		echo "   ! $1: значение '$REPLY' не принято" >&2
 }
 
