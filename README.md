@@ -57,21 +57,21 @@ standard_conforming_strings off, plantuner и online_analyze для
 ## Сборка и выкладка
 
 ```bash
-~/claude-desktop/git/RPM/build-gear.sh pgsql-1c-init
+~/aflinux/git/RPM/build-gear.sh pgsql-1c-init
 ```
 
 Собирает закоммиченное состояние в hasher `~/hasher_p11`, кладёт rpm в
-`~/claude-desktop/repo/x86_64/RPMS.aflinux`, src.rpm в
-`~/claude-desktop/repo/srpm`, пересобирает индексы, пушит на GitHub.
+`~/aflinux/repo/x86_64/RPMS.aflinux`, src.rpm в
+`~/aflinux/repo/srpm`, пересобирает индексы, пушит на GitHub.
 Вручную:
 
 ```bash
-cd ~/claude-desktop/git/RPM/pgsql-1c-init
+cd ~/aflinux/git/RPM/pgsql-1c-init
 gear --hasher -- hsh --apt-config=$HOME/apt/apt.conf.p11.x86_64 --no-sisyphus-check ~/hasher_p11
-cp ~/hasher_p11/repo/noarch/RPMS.hasher/pgsql-1c-init-*.rpm ~/claude-desktop/repo/x86_64/RPMS.aflinux/ 2>/dev/null ||
-	cp ~/hasher_p11/repo/x86_64/RPMS.hasher/pgsql-1c-init-*.rpm ~/claude-desktop/repo/x86_64/RPMS.aflinux/
-cp ~/hasher_p11/repo/SRPMS.hasher/pgsql-1c-init-*.src.rpm ~/claude-desktop/repo/srpm/
-genbasedir --bloat --topdir=$HOME/claude-desktop/repo x86_64 aflinux
+cp ~/hasher_p11/repo/noarch/RPMS.hasher/pgsql-1c-init-*.rpm ~/aflinux/repo/x86_64/RPMS.aflinux/ 2>/dev/null ||
+	cp ~/hasher_p11/repo/x86_64/RPMS.hasher/pgsql-1c-init-*.rpm ~/aflinux/repo/x86_64/RPMS.aflinux/
+cp ~/hasher_p11/repo/SRPMS.hasher/pgsql-1c-init-*.src.rpm ~/aflinux/repo/srpm/
+genbasedir --bloat --topdir=$HOME/aflinux/repo x86_64 aflinux
 ```
 
 ## Обновление пакета
@@ -82,7 +82,7 @@ PostgreSQL-1C в p11.
 ### A. Проверка новых версий PostgreSQL-1C (скриптом)
 
 ```bash
-cd ~/claude-desktop/git/RPM/pgsql-1c-init
+cd ~/aflinux/git/RPM/pgsql-1c-init
 ./update-sources.sh        # есть ли в p11 postgresqlNN-1C-server новее проверенных
 ./update-sources.sh -a     # после проверки: дописать версию в tested_pg, Release+1, changelog
 ./update-sources.sh -a -c  # то же + коммит, тег, сборка и выкладка
@@ -103,7 +103,7 @@ cd ~/claude-desktop/git/RPM/pgsql-1c-init
 1. Поправить `pgsql-1c-init.sh`, `Release` +1,
    `add_changelog -e "- что сделано" pgsql-1c-init.spec`.
 2. `git add -A && gear-commit && gear-create-tag`
-3. `~/claude-desktop/git/RPM/build-gear.sh pgsql-1c-init`
+3. `~/aflinux/git/RPM/build-gear.sh pgsql-1c-init`
 
 Ошибочный тег: `git tag -d <тег>`, поправить, `gear-create-tag -f`.
 
@@ -118,7 +118,7 @@ postgresql18-1C-server 18.7:
 ```bash
 hsh --initroot-only --apt-config=$HOME/apt/apt.conf.p11.x86_64 --no-sisyphus-check ~/hasher_p11
 hsh-install ~/hasher_p11 postgresql18-1C-server glibc-locales util-linux procps \
-	~/claude-desktop/repo/x86_64/RPMS.aflinux/pgsql-1c-init-*.rpm
+	~/aflinux/repo/x86_64/RPMS.aflinux/pgsql-1c-init-*.rpm
 cat > ~/hasher_p11/chroot/.in/t.sh <<'T'
 printf '#!/bin/sh\ncase "$1" in enable) shift ;; esac\ncase "$1" in --now) shift ;; esac\nsed -i "s/ peer$/ trust/" /var/lib/pgsql/data/pg_hba.conf\nrunuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log ${1%%%%.*} >/dev/null 2>&1 || runuser -u postgres -- pg_ctl -D /var/lib/pgsql/data -w -l /tmp/pg.log start\n' > /usr/local/bin/systemctl
 chmod +x /usr/local/bin/systemctl; export PATH=/usr/local/bin:$PATH
@@ -138,4 +138,4 @@ util-linux, procps).
 Репозиторий https://github.com/antioff/pgsql-1c-init (публичный: свой скрипт
 под GPL), remote `github`. Пуш идёт сам в конце каждой
 `build-gear.sh pgsql-1c-init`; после коммита без сборки:
-`~/claude-desktop/git/RPM/push-github.sh pgsql-1c-init`.
+`~/aflinux/git/RPM/push-github.sh pgsql-1c-init`.

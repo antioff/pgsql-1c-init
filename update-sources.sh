@@ -12,7 +12,7 @@
 #  - с ключом -a: дописывает новые версии в tested_pg, поднимает Release,
 #    добавляет запись в changelog (делать после проверки скрипта);
 #  - с ключом -c (вместе с -a): ещё gear-commit, gear-create-tag и сборка
-#    с выкладкой (~/claude-desktop/git/RPM/build-gear.sh).
+#    с выкладкой (~/aflinux/git/RPM/build-gear.sh).
 #
 # Запуск: ./update-sources.sh [-a [-c]]
 ADD=0; COMMIT=0
