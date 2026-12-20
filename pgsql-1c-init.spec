@@ -1,5 +1,5 @@
 # pgsql-1c-init.spec - initial setup of PostgreSQL for 1C:Enterprise on
-# ALT Linux p11 (AfLinux).
+# ALT Linux p11 (AltLinux).
 #
 # NOTE (ASCII header): rpmbuild in ALT checks the beginning of a spec file
 # and refuses it ("does not appear to be a specfile") when it contains

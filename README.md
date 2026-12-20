@@ -1,4 +1,4 @@
-# pgsql-1c-init: настройка PostgreSQL под 1С (ALT Linux p11, AfLinux)
+# pgsql-1c-init: настройка PostgreSQL под 1С (ALT Linux p11, AltLinux)
 
 Скрипт `/usr/sbin/pgsql-1c-init` для сервера PostgreSQL из сборки 1С
 (`postgresql17-1C-server` или `postgresql18-1C-server` из p11):

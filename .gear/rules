@@ -1,4 +1,4 @@
-# Правила gear для pgsql-1c-init (AfLinux): исходник один, скрипт
+# Правила gear для pgsql-1c-init (AltLinux): исходник один, скрипт
 # pgsql-1c-init.sh из корня репозитория (Source0 в spec).
 spec: pgsql-1c-init.spec
 copy: pgsql-1c-init.sh
