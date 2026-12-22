@@ -15,6 +15,100 @@
 
 Повторный запуск безопасен: кластер не пересоздаётся.
 
+## Описание программы
+
+### Что это и для чего
+
+PostgreSQL сразу после установки настроен под очень слабую машину, и 1С на нём
+работает медленно. `pgsql-1c-init` делает первую настройку за один запуск: создаёт
+кластер с русской локалью, задаёт пароль, подбирает параметры под память, ядра и
+диски сервера и под рекомендации 1С.
+
+### Установка
+
+От root:
+
+```bash
+apt-get update && apt-get install postgresql18-1C-server postgresql18-1C-contrib pgsql-1c-init
+```
+
+### Настройка
+
+Файла настроек у скрипта нет, есть ключи (таблица в разделе
+[Использование](#использование-от-root)). Что он меняет в системе:
+
+| Файл | Что в нём |
+|---|---|
+| `/var/lib/pgsql/data` | сам кластер |
+| `postgresql.auto.conf` в нём | параметры, заданные скриптом |
+| `pg_hba.conf` в нём | кто и откуда может подключаться |
+| `/etc/sysctl.d/90-pgsql-1c.conf` | `vm.swappiness` |
+
+Если на том же сервере работает сервер 1С, отдайте PostgreSQL не всю память, а
+примерно половину: ключ `-m`.
+
+### Как пользоваться
+
+1. Запустить `pgsql-1c-init`, ответить на вопросы. Ввод без ответа принимает
+   рекомендацию.
+2. Записать пароль `postgres`.
+3. Если сервер 1С на другой машине, разрешить ему вход (пример ниже).
+4. Создать базу из 1С.
+
+Изменились память или диски: запустить скрипт ещё раз, данные он не трогает.
+
+### Примеры
+
+Сервер 32 ГБ, рядом работает сервер 1С, диски SSD:
+
+```bash
+pgsql-1c-init -m 16384 -c 8 -d ssd
+```
+
+Без вопросов, пароль из файла:
+
+```bash
+install -m0600 /dev/null /root/pgpass
+nano /root/pgpass
+pgsql-1c-init -y -p /root/pgpass
+rm /root/pgpass
+```
+
+Пустить сервер 1С с другой машины (от root): в `/var/lib/pgsql/data/pg_hba.conf`
+добавить строку
+
+```
+host  all  all  АДРЕС_СЕРВЕРА_1С/32  scram-sha-256
+```
+
+и перечитать настройки: `systemctl reload postgresql`. Адрес, на котором слушает
+PostgreSQL, задаёт `listen_addresses`.
+
+Вернуть один параметр к значению по умолчанию:
+
+```bash
+runuser -u postgres -- psql -c 'ALTER SYSTEM RESET work_mem'
+systemctl reload postgresql
+```
+
+### Быстрые команды
+
+| Задача | Команда (от root) |
+|---|---|
+| состояние | `systemctl status postgresql` |
+| войти в psql | `runuser -u postgres -- psql` |
+| список баз с размером | `runuser -u postgres -- psql -c '\l+'` |
+| значение параметра | `runuser -u postgres -- psql -c 'SHOW shared_buffers'` |
+| что задано скриптом | `cat /var/lib/pgsql/data/postgresql.auto.conf` |
+| кто подключён | `runuser -u postgres -- psql -c 'SELECT datname,usename,state FROM pg_stat_activity'` |
+| копия базы | `runuser -u postgres -- pg_dump -Fc buh > buh.dump` |
+| сменить пароль | `runuser -u postgres -- psql -c '\password postgres'` |
+
+### Что проверено
+
+Ключи, пути и формулы взяты из скрипта. Скрипт проверяется в чистой сборочной
+среде, способ описан ниже.
+
 ## Использование (от root)
 
 ```bash
